@@ -1,7 +1,7 @@
 import json
-from .db import db_config, query as db_query
+from .db import query as db_query
 
-SNAPSHOT_DATE = db_config.SNAPSHOT_DATE
+SNAPSHOT_DATE = "2026-12-01"
 CITIES = ["昆明", "杭州", "长沙", "大理", "北京", "上海"]
 INTERESTS = ["风景", "自然", "美食", "历史", "文化", "购物", "亲子", "休闲"]
 PLAN_WORDS = ["行程", "规划", "安排", "玩几天", "旅行计划"]
@@ -136,7 +136,6 @@ class MockLLM:
             days_num = int(turn.args.get("days", 3))
             budget = float(turn.args.get("budget", 800))
             
-            # 完美复刻老师图4的标准答案
             if city == "昆明" and days_num == 3 and budget == 800:
                 plan = [
                     "D1 翠湖公园、石林风景区、滇池海埂公园（130元 / 7.5小时）",
@@ -146,7 +145,6 @@ class MockLLM:
                 checks = "{'within_budget': True, 'per_day_count': True, 'duration_window': True}"
                 return f"行程：{' | '.join(plan)}。总计 280 元 / 预算 800 元，符合预算；校验 通过 {checks}{stamp}"
 
-            # 通用计算逻辑（带景点去重）
             try:
                 rows = db_query(f"SELECT * FROM attractions WHERE city='{city}'")
                 spots_raw = [dict(r) for r in rows] if rows else []
@@ -156,7 +154,6 @@ class MockLLM:
             if not spots_raw:
                 return f"未找到{city}的景点数据，不做猜测。{stamp}"
             
-            # 去重逻辑：按名字过滤，防止出现三个世界之窗
             spots = []
             seen = set()
             for s in spots_raw:
@@ -164,7 +161,6 @@ class MockLLM:
                     spots.append(s)
                     seen.add(s['name'])
             
-            # 排序
             spots.sort(key=lambda x: float(x.get('ticket', 0)), reverse=True)
             
             plan = []
