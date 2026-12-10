@@ -4,10 +4,8 @@ import os
 import time
 
 # ================= 0. 路径配置 =================
-# 把你的项目目录加入到系统路径中 (确保能导入 new.travel 下的模块)
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-# 导入你的代码
 from new.travel.core import Agent, ToolRegistry
 from new.travel.llm import build_llm
 from new.travel.tools import register_builtin_tools
@@ -115,7 +113,6 @@ st.markdown("""
 
 # ================= 2. 头部设计 =================
 st.markdown("<h1 class='gradient-text'>🌸 TravelPal AI</h1>", unsafe_allow_html=True)
-# 已经修正文案：把 MySQL 改成了本地知识库
 st.markdown("<p style='color: #FF69B4; font-size: 1.1rem; font-weight: bold; margin-bottom: 2rem;'>基于 Agent 架构与本地知识库的智能旅行规划系统</p >", unsafe_allow_html=True)
 
 # ================= 3. 侧边栏高级控制 =================
@@ -131,7 +128,6 @@ with st.sidebar:
     st.divider()
     
     st.markdown("### 📊 系统状态")
-    # 已经修正文案：去掉了 MySQL
     st.success("🟢 **数据源**: 本地离线包加载成功")
     st.success("🟢 **Agent 核心**: ReAct 模式运行中")
     st.success("🟢 **可用工具**: 天气、航班、景点、规划")
@@ -193,7 +189,7 @@ if prompt:
                     def stream_data(text):
                         for word in text:
                             yield word
-                            time.sleep(0.02) # 稍微放慢一点，更有感觉
+                            time.sleep(0.02) 
                     
                     # 流式输出最终结果
                     final_text = st.write_stream(stream_data(answer))
@@ -205,6 +201,24 @@ if prompt:
                                 st.info(f"**Step {t.get('step')}** | 动作: `{t.get('action')}`")
                                 st.caption(f"**思考:** {t.get('thought')}")
                                 st.code(f"{t.get('observation')}", language="text")
+
+                    # ================= 新增：行程地图可视化 =================
+                    import pandas as pd
+                    try:
+                        # 读取带有经纬度的 CSV，注意路径是相对根目录的
+                        df = pd.read_csv('new/data/attractions.csv')
+                        # 过滤出有经纬度的行（没填坐标的不会画出来，防报错）
+                        df_map = df.dropna(subset=['lat', 'lon'])
+                        
+                        # 如果用户问的是行程或景点，且有坐标数据，就画图
+                        if ("行程" in prompt or "景点" in prompt) and not df_map.empty:
+                            st.markdown("### 📍 为你标注的景点分布地图")
+                            # st.map 自动识别 lat 和 lon 列
+                            st.map(df_map, latitude='lat', longitude='lon', zoom=10)
+                    except Exception as e:
+                        # 如果因为网络波动或者文件没传完导致读取失败，静默跳过，不影响文字对话
+                        pass 
+                    # =======================================================
                                 
                 except Exception as e:
                     final_text = f"系统异常：{str(e)}"
